@@ -32,9 +32,7 @@ import LockdownDialogs
 import AvatarEditorUI
 import WalletUI
 import HTMLBubbles
-import TelegramTheme
 import TelegramUtils
-import ChatHistoryModel
 import WalletContext
 import InputView
 
@@ -124,7 +122,6 @@ func installAppActions() {
     installPeerInfoAppActions()
     installSettingsAppActions()
     installCallsCoreAppActions()
-    installBrowserAppActions()
     installStarsAppActions()
     installChatListAppActions()
 }
@@ -158,15 +155,6 @@ private func installStarsAppActions() {
             let gift = input.1
             return { WalletUI.walletMoveCollectibleToGifts(context: context, walletContext: walletContext, collectible: nil, slug: gift.slug, name: "\(gift.title) #\(gift.number)", window: input.0) }
         }
-    }
-}
-
-private func installBrowserAppActions() {
-    registerForAccount(.browserUploadStory) { context, input in
-        let (source, botPeer, text, window) = input
-        _ = (Sender.generateMedia(for: .init(path: source), account: context.account, isSecretRelated: false, isUniquelyReferencedTemporaryFile: false) |> deliverOnMainQueue).startStandalone(next: { media, _ in
-            LoomScreens.present("stories.privacy", context: context, state: ["caption": .string(text ?? "")], native: ["post": StoryPostMedia(context: context, presentation: theme, reason: .upload(media, .init(botPeer)))], window: window)
-        })
     }
 }
 

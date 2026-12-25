@@ -24,13 +24,13 @@ let deps: [(String, String)] = [
     ("TelegramTheme", "../TelegramTheme"), ("TelegramUtils", "../TelegramUtils"), ("UniqueGiftBackground", "../UniqueGiftBackground"),
 ]
 
-let testDependencies: [Target.Dependency] = ["AppAnalytics", "AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatListUI", "ChatModeTypes", "EntertainmentUI", "FeatureNavigation", "FeatureScreensUI", "GroupCallScreenUI", "HiddenChats", "ImageCanvasUI", "InlineStickerLayer", "InputDataUI", "InstantPageRendering", "LocalAnimations", "LoomTelegram", "LottiePlayer", "PeerInfoUI", "PeerMediaUI", "PlatformServices", "PreviewSenderUI", "QrStudioUI", "SceneEffects", "SettingsUI", "SharedCore", "StarsUI", "TelegramContext", "TelegramHelpers", "TelegramTheme", "TelegramUtils", "WebAppUI"].map { .product(name: $0, package: $0) }
+let testDependencies: [Target.Dependency] = ["AppAnalytics", "AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatListUI", "ChatModeTypes", "EntertainmentUI", "FeatureNavigation", "FeatureScreensUI", "GroupCallScreenUI", "HiddenChats", "ImageCanvasUI", "InlineStickerLayer", "InputDataUI", "InstantPageRendering", "LocalAnimations", "LoomTelegram", "LottiePlayer", "PeerInfoUI", "PeerMediaUI", "PlatformServices", "PreviewSenderUI", "QrStudioUI", "SceneEffects", "SettingsUI", "SharedCore", "StarsUI", "StoriesUI", "TelegramContext", "TelegramHelpers", "TelegramTheme", "TelegramUtils", "WebAppUI"].map { .product(name: $0, package: $0) }
 
 let package = Package(
     name: "AppWiring",
     platforms: [.macOS(.v10_13)],
     products: [.library(name: "AppWiring", targets: ["AppWiring"])],
-    dependencies: [.package(name: "LoomAppKit", path: "../LoomAppKit"), .package(name: "ChatHeaderPanels", path: "../ChatHeaderPanels"), .package(name: "InputView", path: "../InputView"), .package(name: "LockdownMode", path: "../LockdownMode"), .package(name: "Loom", path: "../Loom"), .package(name: "OnDeviceSpeech", path: "../OnDeviceSpeech"), .package(name: "TelegramCoreBackend", path: "../TelegramCoreBackend")] + deps.map { .package(name: $0.0, path: $0.1) },
+    dependencies: [.package(name: "LoomAppKit", path: "../LoomAppKit"), .package(name: "ChatHeaderPanels", path: "../ChatHeaderPanels"), .package(name: "InputView", path: "../InputView"), .package(name: "LockdownMode", path: "../LockdownMode"), .package(name: "Loom", path: "../Loom"), .package(name: "OnDeviceSpeech", path: "../OnDeviceSpeech"), .package(name: "TelegramCoreBackend", path: "../TelegramCoreBackend")] + (portableOnly ? [.package(name: "ImageDecodeXPC", path: "../ImageDecodeXPC")] : []) + deps.map { .package(name: $0.0, path: $0.1) },
     targets: [
         .target(name: "AppWiring", dependencies: [
             .product(name: "WindowChrome", package: "LoomAppKit"),
@@ -42,6 +42,7 @@ let package = Package(
     ] + (portableOnly ? [
         .testTarget(name: "AppWiringTests", dependencies: [
             "AppWiring",
+            .product(name: "ImageDecodeServer", package: "ImageDecodeXPC"), .product(name: "ImageDecodeXPC", package: "ImageDecodeXPC"),
             .product(name: "InlineStickers", package: "InlineStickerLayer"), .product(name: "LockdownDialogs", package: "LockdownMode"), .product(name: "LockdownMode", package: "LockdownMode"), .product(name: "LoomCompiler", package: "Loom"), .product(name: "LoomCore", package: "Loom"), .product(name: "LoomNavigation", package: "Loom"),
             .product(name: "LoomUI", package: "Loom"), .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
         ] + testDependencies),

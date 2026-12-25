@@ -792,10 +792,12 @@ private final class WebpageModalSession: BrowserPage, MiniAppAgentPage {
                         return
                     }
                     let tempFile = TempBox.shared.tempFile(fileName: isImage ? "image.png" : "image.mp4")
-                    if (try? data.write(to: URL(fileURLWithPath: tempFile.path), options: .atomic)) != nil,
-                       let botPeer = self.bot, let window = self.window {
-                        AppActions.perform(.browserUploadStory, context, (tempFile.path, botPeer, share.text, window))
+                    guard (try? data.write(to: URL(fileURLWithPath: tempFile.path), options: .atomic)) != nil,
+                          let botPeer = self.bot, let window = self.window else {
+                        self.notice("unknownError")
+                        return
                     }
+                    AppActions.perform(.browserUploadStory, context, (tempFile.path, botPeer, share.text, window))
                 })
             }
         case "web_app_set_emoji_status": setEmojiStatus(json)

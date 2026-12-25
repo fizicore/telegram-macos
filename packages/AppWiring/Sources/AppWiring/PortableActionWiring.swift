@@ -1,12 +1,15 @@
 import AppAnalytics
+import ChatHistoryModel
 import InputDataUI
 import LoomUI
 import PlatformServices
 import Postbox
 import StarsUI
+import StoriesUI
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
+import TelegramTheme
 import TelegramUtils
 import WebAppUI
 
@@ -47,8 +50,19 @@ public extension AppHooks {
     internal static func installPortableActions() {
         AppActions.register(.notificationAuthorizationStatus) { context, _ in recurrentNotificationAuthorizationStatus(context) }
         AppActions.register(.browserOpenInvoice) { presentBrowserInvoice(context: $0, invoice: $1.0, slug: $1.1, window: $1.2, analyticsContext: $1.3, completion: $1.4) }
+        AppActions.register(.browserUploadStory) { presentStoryUpload(context: $0, path: $1.0, bot: $1.1, caption: $1.2, window: $1.3) }
         AppActions.register(.settingsDownloadAndApplyCloudTheme) { AppTheme.downloadAndApplyCloudTheme(context: $0, theme: $1.0, palette: $1.1, install: $1.2) }
     }
+}
+
+private func presentStoryUpload(context: any AccountContextProtocol, path: String, bot: Peer, caption: String?, window: PlatformWindow) {
+    _ = (Sender.generateMedia(for: .init(path: path), account: context.account, isSecretRelated: false, isUniquelyReferencedTemporaryFile: false) |> deliverOnMainQueue).startStandalone(next: { media, _ in
+        guard media is TelegramMediaImage || (media as? TelegramMediaFile)?.isVideo == true,
+              LoomScreens.present("stories.privacy", context: context, state: ["caption": .string(caption ?? "")], native: ["post": StoryPostMedia(context: context, presentation: theme, reason: .upload(media, .init(bot)))], window: window) != nil else {
+            LoomAppUI.toast(L.unscoped.unknownError, for: window)
+            return
+        }
+    })
 }
 
 private func presentBrowserInvoice(context: any AccountContextProtocol, invoice: TelegramMediaInvoice, slug: String, window: PlatformWindow, analyticsContext: AnalyticsContext, completion: @escaping (String) -> Void) {
