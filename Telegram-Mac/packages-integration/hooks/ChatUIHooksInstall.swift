@@ -30,7 +30,7 @@ import GroupCallScreenUI
 
 extension WidgetRequestFailure: @retroactive WalletWidgetFailure {}
 
-extension WalletCall {
+private extension WalletCall {
     var checked: WalletWidgetCall {
         switch self {
         case let .sendTransaction(transaction, data): return (method, data, transaction.json)
@@ -79,6 +79,10 @@ private func makeChatNavigationHooks() -> ChatNavigationHooks {
     HTMLWidgetWallet.open = { context, message, call, complete in
         guard #available(macOS 10.15, *), let context = context as? AccountContext else { complete(.failure(.notAllowed)); return }
         openWidgetWallet(context: context, message: message, call: call.checked) { complete($0.map(WidgetRequestAnswer.init(result:))) }
+    }
+    HTMLWidgetWallet.openProfile = { context, bot, call, complete in
+        guard #available(macOS 10.15, *), let context = context as? AccountContext else { complete(.failure(.notAllowed)); return }
+        openProfileWidgetWallet(context: context, bot: bot, call: call.checked) { complete($0.map(WidgetRequestAnswer.init(result:))) }
     }
     hooks.requestConferenceCall = { requestOrJoinConferenceCall(context: $0, initialInfo: $1, reference: $2) |> map(mapGroupCallJoinResult) }
     hooks.selectGroupCallJoiner = { selectGroupCallJoiner(context: $0, peerId: $1, completion: $2, waiting: ambientInlineWait($0.window, bound: true)) }

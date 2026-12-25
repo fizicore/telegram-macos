@@ -123,6 +123,7 @@ public extension AppHooks {
         hooks.addCaptureExclusion = { accountCaptureExclusionManager(for: $0)?.addExclusion(for: $1, view: $2) }
         hooks.removeCaptureExclusion = { if let token = $1 as? CaptureExclusionManager.Token { accountCaptureExclusionManager(for: $0)?.removeExclusion(token, for: $2) } }
         hooks.diceAnimationEffect = { ($0 as? any AppAccountContext)?.diceCache.animationEffect(for: $1) ?? .single([]) }
+        hooks.makeBotProfileWidgetRow = PeerInfoBotProfileWidgetRowItem.init
         extend(&hooks)
         PeerInfoUIHooks.install(hooks)
         register(.peerInfoMakeInviteLinksManager, or: nil) { context, peerId in

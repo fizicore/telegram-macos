@@ -13,6 +13,7 @@ private typealias Encryption = PortableEncryptionProvider
 #endif
 
 struct OfflineAccount {
+    static var answers: [UInt32: [UInt32]] = [:]
     static let ownId = PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(1))
     private static let environment: Void = {
         let logger = Logger(rootPath: "", basePath: "")
@@ -76,5 +77,16 @@ private final class SilentServer: NetworkEngineFactory, NetworkEngine, NetworkEn
     func awaitLaunchLead() {}
     func addUpdateSink(_ sink: NetworkEngineUpdateSink) {}
     func stop() {}
-    func add(_ request: NetworkEngineRequest) -> Disposable { EmptyDisposable }
+
+    func add(_ request: NetworkEngineRequest) -> Disposable {
+        DispatchQueue.main.async {
+            guard let words = OfflineAccount.answers.first(where: { request.payload.starts(with: Self.bytes([$0.key])) })?.value, let result = request.parse(Self.bytes(words)) else { return }
+            Queue.concurrentDefaultQueue().async {
+                request.completed(.success(NetworkEngineResponse(result: result, info: NetworkEngineResponseInfo(timestamp: 0, networkType: 0, duration: 0))))
+            }
+        }
+        return EmptyDisposable
+    }
+
+    private static func bytes(_ words: [UInt32]) -> Data { Data(words.flatMap { word in (0 ..< 4).map { UInt8(truncatingIfNeeded: word >> (8 * $0)) } }) }
 }
