@@ -14,18 +14,10 @@ extension ChatCompactChrome {
         public let icon: LoomPixelImage
     }
 
-    private static let paidIconLock = NSLock()
-    private static var paidIcons: [String: LoomPixelImage] = [:]
+    private static let paidIcons = MemoryCache<UInt32, LoomPixelImage>(maximumCount: 32)
 
     public static func paidIcon(_ color: PlatformColor) -> LoomPixelImage {
-        let key = "\(color.argb)"
-        paidIconLock.lock()
-        defer { paidIconLock.unlock() }
-        if let cached = paidIcons[key] { return cached }
-        let icon = themeImage(.iconPaidMessageStatus).precomposed(color)
-        if paidIcons.count >= 32 { paidIcons.removeAll(keepingCapacity: true) }
-        paidIcons[key] = icon
-        return icon
+        paidIcons.value(color.argb) { themeImage(.iconPaidMessageStatus).precomposed(color) }
     }
 
     static func paid(_ messages: [Message], look: ChatHistoryStatus.Look) -> Paid? {

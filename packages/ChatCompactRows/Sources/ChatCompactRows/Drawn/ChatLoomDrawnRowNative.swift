@@ -1698,7 +1698,7 @@ public final class ChatLoomDrawnRowNative {
         return .list(tiles)
     }
 
-    private static let rings = ChatLoomDrawnCache<String, LoomPixelImage>(limit: 8)
+    private static let rings = MemoryCache<String, LoomPixelImage>(maximumCount: 8)
 
     private static func unselectedRing(_ presentation: TelegramPresentationTheme) -> LoomPixelImage {
         let color = presentation.colors.grayIcon.withAlphaComponent(0.6)

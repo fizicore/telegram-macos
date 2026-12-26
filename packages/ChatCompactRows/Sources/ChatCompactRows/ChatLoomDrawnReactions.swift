@@ -14,7 +14,7 @@ public enum ChatLoomDrawnReactions {
     public typealias Reaction = ChatReactionsLayout.Reaction
 
     private static var starIcon: (source: LoomImage, image: LoomPixelImage)?
-    private static var tagImages: (source: LoomImage, images: [String: LoomPixelImage])?
+    private static var tagImages: (source: LoomImage, images: MemoryCache<String, LoomPixelImage>)?
 
     private static func starImage() -> LoomPixelImage {
         let icon = themeImage(.iconStarCurrency)
@@ -26,14 +26,8 @@ public enum ChatLoomDrawnReactions {
 
     private static func tagImage(_ theme: ChatReactionsLayout.Theme) -> LoomPixelImage? {
         let template = themeImage(.iconReactionTagBackground)
-        let key = ChatLoomTextBubble.color(theme.selectedColor)
-        if let cached = tagImages, cached.source == template, let image = cached.images[key] { return image }
-        var images = tagImages?.source == template ? tagImages?.images ?? [:] : [:]
-        if images.count >= 16 { images.removeAll() }
-        guard let image = theme.tagImage(template) else { return nil }
-        images[key] = image
-        tagImages = (template, images)
-        return image
+        if tagImages?.source != template { tagImages = (template, MemoryCache(maximumCount: 16)) }
+        return tagImages?.images.value(ChatLoomTextBubble.color(theme.selectedColor)) { theme.tagImage(template) }
     }
 
     public static func id(_ value: MessageReaction.Reaction) -> String {

@@ -42,7 +42,7 @@ public enum ChatLoomDrawnWebpage {
         }
     }
 
-    private static let labels = ChatLoomDrawnCache<String, Label>(limit: 128)
+    private static let labels = MemoryCache<String, Label>(maximumCount: 128)
 
     public static func store(_ name: String, _ source: LabelSource) -> Label {
         let layout: LoomCoreTextBackend.LabelLayout
@@ -64,8 +64,8 @@ public enum ChatLoomDrawnWebpage {
 
     private static let lock = NSLock()
     private static var entries: [String: Entry] = [:]
-    private static let actionLayouts = ChatLoomDrawnCache<String, TelegramTextLayout>(limit: 64)
-    private static let ivIcons = ChatLoomDrawnCache<String, LoomPixelImage>(limit: 16)
+    private static let actionLayouts = MemoryCache<String, TelegramTextLayout>(maximumCount: 64)
+    private static let ivIcons = MemoryCache<String, LoomPixelImage>(maximumCount: 16)
     private static let queue = Queue(name: "org.telegram.loom.webpage", qos: .userInitiated)
 
     public static func register(_ pipeline: LoomImagePipeline) {

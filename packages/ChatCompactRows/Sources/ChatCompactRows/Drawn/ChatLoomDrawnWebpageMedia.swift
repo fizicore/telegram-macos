@@ -21,9 +21,9 @@ public enum ChatLoomDrawnWebpageMedia {
     public static let giftCornerRadius: CGFloat = 10
     public static let giftNodeOffset: CGFloat = -28
 
-    private static let whatThisLayouts = ChatLoomDrawnCache<String, TelegramTextLayout>(limit: 16)
-    private static let icons = ChatLoomDrawnCache<String, LoomPixelImage>(limit: 32)
-    private static var giftSources: [ObjectIdentifier: UniqueGiftLoomImages] = [:]
+    private static let whatThisLayouts = MemoryCache<String, TelegramTextLayout>(maximumCount: 16)
+    private static let icons = MemoryCache<String, LoomPixelImage>(maximumCount: 32)
+    private static let giftSources = MemoryCache<ObjectIdentifier, UniqueGiftLoomImages>(maximumCount: 4)
 
     public static func patternElement(_ id: String, fileId: Int64, start: CGPoint, color: PlatformColor, context: any AccountContextProtocol) -> ChatLoomDrawnElement {
         var element = ChatLoomDrawnElement.source(id, patternName(fileId: fileId, context: context), CGRect(origin: start, size: .zero), mode: "stretch")
@@ -119,15 +119,7 @@ public enum ChatLoomDrawnWebpageMedia {
         let backdrop = UniqueGiftLoomImages.name(content, style: style)
         let name = "\(ChatLoomDrawnWebpage.imagePrefix)gift:\(backdrop)"
         if ChatLoomDrawnWebpage.entry(name) != nil { return name }
-        let key = ObjectIdentifier(context.account)
-        let source: UniqueGiftLoomImages
-        if let current = giftSources[key] {
-            source = current
-        } else {
-            source = UniqueGiftLoomImages(context: context)
-            if giftSources.count >= 4 { giftSources.removeAll(keepingCapacity: true) }
-            giftSources[key] = source
-        }
+        let source = giftSources.value(ObjectIdentifier(context.account)) { UniqueGiftLoomImages(context: context) }
         _ = source.backdrop(content, style: style)
         let patternId = content.pattern?.fileId
         return ChatLoomDrawnWebpage.store(name, .custom({ size, scale, deliver in
@@ -210,8 +202,8 @@ public enum ChatLoomDrawnWebpageMedia {
     public static let countMaxWidth: CGFloat = 40
     public static let voiceLeftInset: CGFloat = 50
     public static let voiceWaveformHeight: CGFloat = 20
-    private static let sensitiveLayouts = ChatLoomDrawnCache<String, TelegramTextLayout>(limit: 8)
-    private static let countLayouts = ChatLoomDrawnCache<String, TelegramTextLayout>(limit: 32)
+    private static let sensitiveLayouts = MemoryCache<String, TelegramTextLayout>(maximumCount: 8)
+    private static let countLayouts = MemoryCache<String, TelegramTextLayout>(maximumCount: 32)
 
     public static func sensitiveLayout() -> TelegramTextLayout {
         sensitiveLayouts.value("\(L.chat.sensitiveContent)|\(System.backingScale)") {

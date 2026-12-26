@@ -324,7 +324,7 @@ public final class ChatLoomDrawnServiceAssets: LoomLayeredImageSource {
     private let topicColor: ((any ChatDrawnTopicSeparatorRow) -> PlatformColor)?
     private let topicChanged: (HostedRowItem) -> Void
     public let fallback: LoomImageSource?
-    private var animatedTopics: [Int64: Bool] = [:]
+    private let animatedTopics = MemoryCache<Int64, Bool>(maximumCount: 256)
     public convenience init(owner: ChatLoomDrawnRows, fallback: LoomImageSource?) {
         self.init(fallback: fallback, rowForKey: { [weak owner] in owner?.rowItem?($0) }, topicChanged: ChatLoomDrawnRichTextRefresh.invalidate)
     }
@@ -337,7 +337,7 @@ public final class ChatLoomDrawnServiceAssets: LoomLayeredImageSource {
         self.topicChanged = topicChanged
     }
 
-    func animatedTemplate(_ id: Int64) -> Bool? { animatedTopics[id] }
+    func animatedTemplate(_ id: Int64) -> Bool? { animatedTopics.value(forKey: id) }
 
     public static func topic(_ row: HostedRowItem?) -> (id: Int64, info: Message.AssociatedThreadInfo)? {
         guard let row = row as? any ChatDrawnTopicSeparatorRow, case let .topicSeparator(_, .topic(id, info), _, _) = row.drawnTopicEntry else { return nil }
@@ -406,8 +406,7 @@ public final class ChatLoomDrawnServiceAssets: LoomLayeredImageSource {
                     guard let file else { return .complete() }
                     if file.isAnimatedSticker || file.isVideoSticker || file.isWebm {
                         guard let self, let row else { return .complete() }
-                        if self.animatedTopics.count >= 256 { self.animatedTopics.removeAll(keepingCapacity: true) }
-                        self.animatedTopics[id] = file.isCustomTemplateEmoji
+                        self.animatedTopics.insert(file.isCustomTemplateEmoji, forKey: id)
                         DispatchQueue.main.async { [weak self, weak row] in
                             if let row { self?.topicChanged(row) }
                         }

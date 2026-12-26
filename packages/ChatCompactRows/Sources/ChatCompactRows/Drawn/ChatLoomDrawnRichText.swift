@@ -108,7 +108,7 @@ public final class ChatLoomDrawnRichTextHost {
 }
 
 enum ChatLoomDrawnRichTextImages {
-    private static let cache = ChatLoomDrawnCache<String, LoomPixelImage>(limit: 128)
+    private static let cache = MemoryCache<String, LoomPixelImage>(maximumCount: 128)
 
     static func cached(_ key: String, _ make: () -> LoomPixelImage?) -> LoomPixelImage? {
         cache.value(key, make)

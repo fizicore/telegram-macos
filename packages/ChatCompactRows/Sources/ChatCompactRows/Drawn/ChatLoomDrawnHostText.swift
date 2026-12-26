@@ -303,8 +303,7 @@ public final class ChatLoomDrawnInlineEmoji: LoomLayeredImageSource {
         store(.bundleImage(resource, tint), id: "\(prefix)bundle:\(resource.name):\(tint.map(key) ?? "-"):\(resource.resize)")
     }
 
-    private static var bundleArtworks: [String: LoomPixelImage] = [:]
-    private static let bundleArtworkLimit = 64
+    private static let bundleArtworks = MemoryCache<String, LoomPixelImage>(maximumCount: 64)
 
     private static func picture(of image: LoomPixelImage, in frame: CGRect, size: CGSize, scale: CGFloat) -> LoomPixelImage? {
         LoomRaster.image(in: size.bounds, scale: scale, flipped: false, space: deviceColorSpace) { $0.draw(image, in: frame) }
@@ -314,20 +313,14 @@ public final class ChatLoomDrawnInlineEmoji: LoomLayeredImageSource {
         guard file.mimeType == "bundle/jpeg", let resource = file.resource as? LocalBundleResource else { return nil }
         let scale = System.backingScale
         let key = "\(resource.name):\(side)@\(scale):\(template ? "-" : resource.color.map(Self.key) ?? "-"):\(resource.resize)"
-        lock.lock()
-        let cached = bundleArtworks[key]
-        lock.unlock()
-        if let cached { return cached }
+        if let cached = bundleArtworks.value(forKey: key) { return cached }
         guard let icon = TelegramVectorIcons.named(resource.name), icon.size.width > 0, icon.size.height > 0 else { return nil }
         let size = CGSize(width: side, height: side)
         let image = icon.precomposed(template ? nil : resource.color, scale: scale)
         let fitted = resource.resize ? icon.size.aspectFitted(size) : icon.size
         let frame = LoomImageTransform.drawRect(fitted, in: CGRect(origin: .zero, size: size), mode: "center")
         guard let artwork = picture(of: image, in: frame, size: size, scale: scale) else { return nil }
-        lock.lock()
-        if bundleArtworks.count >= bundleArtworkLimit { bundleArtworks.removeAll() }
-        bundleArtworks[key] = artwork
-        lock.unlock()
+        bundleArtworks.insert(artwork, forKey: key)
         return artwork
     }
 

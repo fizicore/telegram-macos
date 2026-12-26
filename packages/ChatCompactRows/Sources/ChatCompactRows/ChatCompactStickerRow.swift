@@ -14,19 +14,13 @@ import HostedRows
 import LoomCore; import PlatformServices; import Colors; import FoundationUtils
 
 enum ChatServiceClockIcons {
-    private static let lock = NSLock()
-    private static var cache: [UInt32: (face: LoomPixelImage, hour: LoomPixelImage, minute: LoomPixelImage)] = [:]
+    private static let cache = MemoryCache<UInt32, (face: LoomPixelImage, hour: LoomPixelImage, minute: LoomPixelImage)>(maximumCount: 16)
 
     static func icons(_ color: PlatformColor) -> (face: LoomPixelImage, hour: LoomPixelImage, minute: LoomPixelImage) {
-        let key = color.argb
-        lock.lock()
-        defer { lock.unlock() }
-        if let cached = cache[key] { return cached }
-        let hand = generateClockMinImage(color)
-        let icons = (face: generateSendingFrame(color), hour: hand, minute: hand)
-        if cache.count > 16 { cache.removeAll() }
-        cache[key] = icons
-        return icons
+        cache.value(color.argb) {
+            let hand = generateClockMinImage(color)
+            return (face: generateSendingFrame(color), hour: hand, minute: hand)
+        }
     }
 }
 

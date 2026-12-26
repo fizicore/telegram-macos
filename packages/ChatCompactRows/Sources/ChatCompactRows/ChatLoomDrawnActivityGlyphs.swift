@@ -121,15 +121,12 @@ final class ChatLoomDrawnActivityTrack {
 enum ChatLoomDrawnActivityGlyphs {
     typealias Layer = ChatLoomDrawnCard.Layer
 
-    private static var cache: [String: TelegramTextLayout] = [:]
+    private static let cache = MemoryCache<String, TelegramTextLayout>(maximumCount: 512)
 
     static func layout(_ string: String, font: LoomFont, color: PlatformColor) -> TelegramTextLayout {
-        let key = "\(font.fontName)|\(font.pointSize)|\(ChatLoomTextBubble.color(color))|\(string)"
-        if let current = cache[key] { return current }
-        if cache.count > 512 { cache.removeAll() }
-        let layout = TelegramTextLayout(LoomCoreTextBackend.Label(string, font: font, color: color.cgColor), lineLimit: 1)
-        cache[key] = layout
-        return layout
+        cache.value("\(font.fontName)|\(font.pointSize)|\(ChatLoomTextBubble.color(color))|\(string)") {
+            TelegramTextLayout(LoomCoreTextBackend.Label(string, font: font, color: color.cgColor), lineLimit: 1)
+        }
     }
 
     static func width(_ string: String, font: LoomFont) -> CGFloat {

@@ -1,3 +1,4 @@
+import PlatformServices
 import Colors
 import InlineStickerLayer
 import LoomUI
@@ -7,7 +8,7 @@ import Postbox
 
 extension ChatLoomDrawnGiveaway {
     static let giftCornerRadius: CGFloat = 10
-    private static let badges = ChatLoomDrawnCache<String, BadgeArtwork>(limit: 64)
+    private static let badges = MemoryCache<String, BadgeArtwork>(maximumCount: 64)
 
     final class BadgeArtwork {
         let width: CGFloat

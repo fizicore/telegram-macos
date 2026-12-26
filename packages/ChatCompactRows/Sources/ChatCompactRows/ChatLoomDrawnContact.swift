@@ -1,3 +1,4 @@
+import PlatformServices
 import InlineStickerLayer
 import LoomUI
 import ColorPalette
@@ -10,7 +11,7 @@ public enum ChatLoomDrawnContact {
     static let avatarFrame = CGRect(x: 10, y: 8, width: 40, height: 40)
     static let textX: CGFloat = 60
     static let actionHeight: CGFloat = 30
-    private static let actionLayouts = ChatLoomDrawnCache<String, TelegramTextLayout>(limit: 64)
+    private static let actionLayouts = MemoryCache<String, TelegramTextLayout>(maximumCount: 64)
 
     public struct Card {
         let peer: Peer

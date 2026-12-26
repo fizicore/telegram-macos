@@ -1,3 +1,4 @@
+import PlatformServices
 import Foundation
 import ChatCore
 import LoomCore
@@ -550,25 +551,14 @@ extension ChatCompactChrome {
         public var width: CGFloat { lead + Boost.iconSize.width + count.layoutSize.width }
     }
 
-    private static var boostIcons: [String: LoomPixelImage] = [:]
-    private static let boostIconsLock = NSLock()
+    private static let boostIcons = MemoryCache<String, LoomPixelImage>(maximumCount: 16)
 
     public static func boostBadge(_ message: Message, color: PlatformColor) -> Boost?? {
         guard let attribute = message.boostAttribute else { return .some(nil) }
         let font: LoomFont = .normal(.short)
         guard let count = line(ChatTextSpans("\(attribute.count)", color: color, font: font), interactions: TextViewInteractions()) else { return nil }
         let name = attribute.count > 1 ? "Icon_Boost_Indicator_Multiple" : "Icon_Boost_Indicator_Single"
-        let key = "\(name)|\(color.argb)"
-        boostIconsLock.lock()
-        var icon = boostIcons[key]
-        boostIconsLock.unlock()
-        if icon == nil, let image = TelegramVectorIcons.named(name)?.precomposed(color) {
-            boostIconsLock.lock()
-            if boostIcons.count >= 16 { boostIcons.removeAll(keepingCapacity: true) }
-            boostIcons[key] = image
-            boostIconsLock.unlock()
-            icon = image
-        }
+        let icon = boostIcons.value("\(name)|\(color.argb)") { TelegramVectorIcons.named(name)?.precomposed(color) }
         let lead = ceil(LoomCoreTextBackend.Label(" ", font: font).size.width)
         return .some(Boost(count: count, icon: icon, lead: lead))
     }
