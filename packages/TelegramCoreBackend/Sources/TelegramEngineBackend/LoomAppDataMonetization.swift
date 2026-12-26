@@ -21,9 +21,29 @@ final class LoomMonetizationStore {
     deinit { adsRequest.dispose() }
 }
 
+struct MonetizationMedia {
+    var peers: [Peer] = [], webFiles: [String: TelegramMediaWebFile] = [:], stickers: [TelegramMediaFile] = []
+    var images: [String: ImageMediaReference] = [:], files: [String: FileMediaReference] = [:]
+
+    mutating func rows(_ list: [StarsContext.State.Transaction], _ store: LoomMonetizationStore, owner: EnginePeer? = nil, isDetailed: Bool, id: (StarsContext.State.Transaction, String) -> String) -> Value {
+        .list(list.map { native in
+            let (source, peer) = LoomAppDataAccountBackend.monetizationSource(native.peer), rowId = id(native, source)
+            store.entries[rowId] = .init(native: native, peer: peer, tonPeer: owner)
+            if let peer { peers.append(peer._asPeer()) }
+            if let gift = LoomAppDataAccountBackend.monetizationGift(native) { stickers.append(gift) }
+            let isPaid = isDetailed && LoomAppDataAccountBackend.bindPaidMedia(native, rowId, &images, &files)
+            if !isPaid && (native.media.isEmpty || native.paidMessageId == nil) { webFiles[rowId] = native.photo }
+            let image = isPaid || webFiles[rowId] != nil ? "media:" + rowId : peer?.id.avatarName ?? ""
+            return LoomAppDataAccountBackend.monetizationRow(id: rowId, native: native, source: source, peer: peer, image: image, paidMedia: isPaid, includeAdsProceeds: isDetailed)
+        })
+    }
+
+    var natives: LoomAppDataNatives { LoomAppDataNatives(items: [peers, LoomAppDataImages(images, webFiles: webFiles, files: files), stickers]) }
+}
+
 extension LoomAppDataAccountBackend {
     func starMonetization(_ id: PeerId) -> AppDataSignal {
-        let account = engine.account, engine = engine, charts = LoomAppDataChartStore(parse: hooks.chartData)
+        let account = engine.account, engine = engine, charts = LoomAppDataChartStore()
         keep(charts)
         let store = monetizationStore(for: id)
         let revenue = StarsRevenueStatsContext(account: account, peerId: id, ton: false)
@@ -48,21 +68,10 @@ extension LoomAppDataAccountBackend {
                 lastGraph = stats.revenueGraph
                 chart = stats.revenueGraph.isEmpty ? .null : charts.record("revenue", stats.revenueGraph, kind: .currency, seriesCount: 1, currency: "XTR", rate: stats.usdRate, detail: { revenue.loadDetailedGraph($0, x: $1) })
             }
-            var peers: [Peer] = [], webFiles: [String: TelegramMediaWebFile] = [:], stickers: [TelegramMediaFile] = []
-            let pageStates = ["all": allState, "incoming": inState, "outgoing": outState]
-            let result = pageStates.mapValues { page -> Value in
-                let rows = page.transactions.map { native -> Value in
-                    let (source, peer) = Self.monetizationSource(native.peer)
-                    let rowId = "transaction.\(source).\(native.count.amount.value > 0 ? "+" : "-").\(native.id)"
-                    store.entries[rowId] = .init(native: native, peer: peer, tonPeer: nil)
-                    if let peer { peers.append(peer._asPeer()) }
-                    if let gift = Self.monetizationGift(native) { stickers.append(gift) }
-                    let webPhoto = native.media.isEmpty || native.paidMessageId == nil ? native.photo : nil
-                    if let webPhoto { webFiles[rowId] = webPhoto }
-                    let image = webPhoto != nil ? "media:" + rowId : (peer.map { "peer:\($0.id.toInt64())" } ?? "")
-                    return Self.monetizationRow(id: rowId, native: native, source: source, peer: peer, image: image)
-                }
-                return ["rows": .list(rows), "canLoadMore": .bool(page.canLoadMore), "loading": .bool(page.isLoading)]
+            var media = MonetizationMedia()
+            let result = ["all": allState, "incoming": inState, "outgoing": outState].mapValues { page -> Value in
+                let rows = media.rows(page.transactions, store, isDetailed: false) { "transaction.\($1).\($0.count.amount.value > 0 ? "+" : "-").\($0.id)" }
+                return ["rows": rows, "canLoadMore": .bool(page.canLoadMore), "loading": .bool(page.isLoading)]
             }
             let available = stats.balances.availableBalance.amount, current = stats.balances.currentBalance.amount
             let value: Value = [
@@ -73,12 +82,12 @@ extension LoomAppDataAccountBackend {
                 "clockOffset": .double(clockOffset()), "showAds": .bool(showAds), "adsUrl": url.map(Value.string) ?? .null,
                 "pages": .record(result), "chart": chart,
             ]
-            return LoomAppDataUpdate(value, native: LoomAppDataNatives(items: [peers, LoomAppDataImages([:], webFiles: webFiles), stickers]))
+            return LoomAppDataUpdate(value, native: media.natives)
         }
     }
 
     func monetizationRevenue(_ id: PeerId, onlyTon: Bool) -> AppDataSignal {
-        let account = engine.account, engine = engine, charts = LoomAppDataChartStore(parse: hooks.chartData)
+        let account = engine.account, engine = engine, charts = LoomAppDataChartStore()
         keep(charts)
         let store = monetizationStore(for: id)
         let tonStats = StarsRevenueStatsContext(account: account, peerId: id, ton: true)
@@ -106,21 +115,12 @@ extension LoomAppDataAccountBackend {
             let tonTotal = Self.monetizationBalance(tonData?.balances.overallRevenue.amount ?? .zero, rate: tonData?.usdRate ?? 0)
             let starAvailable = starData.map { Self.monetizationBalance($0.balances.availableBalance.amount, rate: $0.usdRate) }
             let starTotal = starData.map { Self.monetizationBalance($0.balances.overallRevenue.amount, rate: $0.usdRate) }
-            var peers: [Peer] = [], webFiles: [String: TelegramMediaWebFile] = [:], images: [String: ImageMediaReference] = [:], files: [String: FileMediaReference] = [:], stickers: [TelegramMediaFile] = []
-            func makeRows(_ list: [StarsContext.State.Transaction]) -> [Value] {
-                list.map { native in
-                    let (source, txPeer) = Self.monetizationSource(native.peer)
+            var media = MonetizationMedia()
+            func makeRows(_ list: [StarsContext.State.Transaction]) -> Value {
+                media.rows(list, store, owner: peer, isDetailed: true) { native, source in
                     let legacy = source == "apiLimitExtension" ? source : source.lowercased()
                     let identifier = "\(native.count.amount > .zero ? "incoming" : "outgoing")(StarsUI.Star_TransactionType.Source.\(legacy))"
-                    let rowId = "transaction.\(native.count.currency == .ton ? "TON" : "XTR").\(native.id).\(identifier).\(native.flags.contains(.isRefund))"
-                    store.entries[rowId] = .init(native: native, peer: txPeer, tonPeer: peer)
-                    if let txPeer { peers.append(txPeer._asPeer()) }
-                    if let gift = Self.monetizationGift(native) { stickers.append(gift) }
-                    let paid = Self.bindPaidMedia(native, rowId, &images, &files)
-                    if !paid && (native.media.isEmpty || native.paidMessageId == nil) { webFiles[rowId] = native.photo }
-                    let hasThumb = paid || webFiles[rowId] != nil
-                    let image = hasThumb ? "media:" + rowId : (txPeer.map { "peer:\($0.id.toInt64())" } ?? "")
-                    return Self.monetizationRow(id: rowId, native: native, source: source, peer: txPeer, image: image, paidMedia: paid, includeAdsProceeds: true)
+                    return "transaction.\(native.count.currency == .ton ? "TON" : "XTR").\(native.id).\(identifier).\(native.flags.contains(.isRefund))"
                 }
             }
             let tonRows = makeRows(tonHistory.transactions), starRows = makeRows(starHistory?.transactions ?? [])
@@ -155,11 +155,11 @@ extension LoomAppDataAccountBackend {
                 "affiliate": .bool(config.data?["starref_connect_allowed"] as? Bool ?? false),
                 "withdrawalMinimum": .int(withdrawMin),
                 "withdrawalBalance": .string(starData?.balances.availableBalance.amount.stringValue ?? ""),
-                "tonRows": .list(tonRows), "starRows": .list(starRows),
+                "tonRows": tonRows, "starRows": starRows,
                 "tonLoading": .bool(tonHistory.isLoading), "starsLoading": .bool(starHistory?.isLoading == true),
                 "moreTon": .bool(tonHistory.canLoadMore), "moreStars": .bool(starHistory?.canLoadMore == true),
             ]
-            return LoomAppDataUpdate(value, native: LoomAppDataNatives(items: [peers, LoomAppDataImages(images, webFiles: webFiles, files: files), stickers]))
+            return LoomAppDataUpdate(value, native: media.natives)
         }
     }
 
@@ -264,7 +264,7 @@ extension LoomAppDataAccountBackend {
         }
     }
 
-    private static func monetizationRow(id: String, native: StarsContext.State.Transaction, source: String, peer: EnginePeer?, image: String, paidMedia: Bool = false, includeAdsProceeds: Bool = false) -> Value {
+    fileprivate static func monetizationRow(id: String, native: StarsContext.State.Transaction, source: String, peer: EnginePeer?, image: String, paidMedia: Bool = false, includeAdsProceeds: Bool = false) -> Value {
         let amount = native.count.amount, preview = monetizationGift(native)
         var fields: [String: Value] = [
             "id": .string(id), "source": .string(source), "title": .string(peer.map { PeerDisplayRule.named($0._asPeer()) } ?? ""),

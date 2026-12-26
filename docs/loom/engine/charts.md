@@ -177,7 +177,7 @@ Charts use columnar arrays instead of per-point records so 10k+ points stay comp
 }
 ```
 
-- `StatisticsLoomCharts` uses GraphCore's throwing `ChartsCollection(from:)` parser on the host. It publishes the collection's Unix seconds or hour-of-day coordinates and one numeric list per series as Loom `Value.list` buffers. A repeated graph reuses its record and array storage.
+- `LoomAppDataChartStore` reads the server's graph with `StatisticsChartColumns` on the host. It publishes the graph's Unix seconds or hour-of-day coordinates and one numeric list per series as Loom `Value.list` buffers. A repeated graph reuses its record and array storage.
 - The renderer handles up to 256 series. It normalizes non-finite samples, orders X coordinates with their matching series values, and bounds extreme finite coordinates before plotting. The legend reads series metadata alone.
 - `ChartDataCache` fingerprints the underlying storage pointers of `x` and `series` so range drags, hover scrubs, and legend toggles hit cache in O(1) with zero array re-extraction.
 - For series with `N > 256`, `ChartSeries` builds a 64-element block min/max table (`blockMins`, `blockMaxs`) once on load, so a visible Y-range query can scan block extrema and the partial blocks at its ends.

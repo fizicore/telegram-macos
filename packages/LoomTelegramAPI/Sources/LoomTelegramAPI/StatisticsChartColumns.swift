@@ -1,12 +1,17 @@
 import Foundation
 import LoomCore
 
-enum StatisticsChartColumns {
+public enum StatisticsChartColumns {
     private static let palette = [
         "red": "#FF3B30", "green": "#34C759", "blue": "#007AFF", "golden": "#FFCC00",
         "yellow": "#FFCC00", "lightgreen": "#7ED321", "lightblue": "#5AC8FA", "seablue": "#35AFDC",
         "orange": "#FF9500", "violet": "#AF52DE", "emerald": "#50E3C2", "pink": "#FF2D55", "indigo": "#5E5CE6",
     ]
+
+    public static func data(_ json: String) throws -> (x: [Double], series: [Value]) {
+        guard let object = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
+        return try data(object)
+    }
 
     static func data(_ object: [String: Any]) throws -> (x: [Double], series: [Value]) {
         guard let columns = object["columns"] as? [[Any]], let count = columns.first?.count, count > 1,
