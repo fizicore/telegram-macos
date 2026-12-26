@@ -48,7 +48,14 @@ public protocol PlatformTypedField: AnyObject {
     func setColors(text: PlatformColor, background: PlatformColor)
 }
 
+public extension Platform {
+    static var auxiliaryWindow: ((PlatformAuxiliaryWindowKind, CGRect, String) -> PlatformAuxiliaryWindow)?
+}
+
 public extension PlatformApplication {
-    func makeAuxiliaryWindow(_ kind: PlatformAuxiliaryWindowKind, contentRect: CGRect, title: String) -> PlatformAuxiliaryWindow? { nil }
+    func makeAuxiliaryWindow(_ kind: PlatformAuxiliaryWindowKind, contentRect: CGRect, title: String) -> PlatformAuxiliaryWindow? {
+        Platform.auxiliaryWindow?(kind, contentRect, title)
+    }
+
     func makeTypedField(label: String, rule: PlatformTypedTextRule, changed: @escaping (String) -> Void) -> PlatformTypedField? { nil }
 }

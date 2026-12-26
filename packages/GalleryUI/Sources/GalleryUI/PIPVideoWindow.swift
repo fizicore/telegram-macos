@@ -24,6 +24,7 @@ private final class PictureInPictureSession {
     let viewer: GalleryViewer
     private var eventLocalMonitor: PlatformObservation?
     private var eventGlobalMonitor: PlatformObservation?
+    private var isForwarding = false
     private let lookAtMessageDisposable = MetaDisposable()
 
     init(_ control: SVideoController, panel: PlatformAuxiliaryWindow, item: MGalleryItem, viewer: GalleryViewer, origin: CGPoint) {
@@ -76,12 +77,11 @@ private final class PictureInPictureSession {
 
         let tracked = cursorEvents + [.mouseExited, .mouseDown, .mouseUp]
         let mask = tracked.reduce(UInt64(0)) { $0 | DesktopInputEvent.mask(for: $1) }
-        let forward: (PlatformInputEvent) -> Void = { [weak events] in events?.sendEvent($0) }
-        eventLocalMonitor = Platform.current.input.monitorLocal(mask: mask) { event in
-            forward(event)
+        eventLocalMonitor = Platform.current.input.monitorLocal(mask: mask) { [weak self] event in
+            self?.forward(event)
             return event
         }
-        eventGlobalMonitor = Platform.current.input.monitorGlobal(mask: mask, handler: forward)
+        eventGlobalMonitor = Platform.current.input.monitorGlobal(mask: mask) { [weak self] in self?.forward($0) }
 
         if let message = item.entry.message {
             let messageView = item.context.account.postbox.messageView(message.id) |> deliverOnMainQueue
@@ -97,6 +97,13 @@ private final class PictureInPictureSession {
         }))
 
         self.control.setMode(.pip)
+    }
+
+    private func forward(_ event: PlatformInputEvent) {
+        guard !isForwarding else { return }
+        isForwarding = true
+        events.sendEvent(event)
+        isForwarding = false
     }
 
     private func updateQuarterTurn(_ quarter: Bool) {

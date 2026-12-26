@@ -34,6 +34,11 @@ final class PipResumeTests: XCTestCase {
         XCTAssertEqual(pipAdjustedFrame(inside, in: visible), inside)
         XCTAssertEqual(pipAdjustedFrame(CGRect(x: -265, y: 75, width: 250, height: 140), in: visible).origin, CGPoint(x: -330, y: 110))
         XCTAssertEqual(pipAdjustedFrame(CGRect(x: -1610, y: 120, width: 250, height: 140), in: visible).origin, CGPoint(x: -1570, y: 120))
+        XCTAssertEqual(pipAdjustedFrame(CGRect(x: -800, y: 1000, width: 250, height: 140), in: visible).origin, CGPoint(x: -800, y: 870))
+    }
+
+    func testPipFollowsThePointerFromWhereItWasTaken() {
+        XCTAssertEqual(pipDraggedOrigin(CGPoint(x: 900, y: 700), from: CGPoint(x: 950, y: 720), to: CGPoint(x: 930, y: 640)), CGPoint(x: 880, y: 620))
     }
 
     func testClosingEndsAndPausesFullScreenPlaybackOnly() {
