@@ -1,14 +1,15 @@
 import AppWiring
 import Foundation
-import ImageDecodeServer
 import ImageDecodeXPC
 import LoomCore
 import LoomUI
 import PlatformServices
 import Postbox
 import StoriesUI
+import SwiftSignalKit
 import TelegramContext
 import TelegramCore
+import TelegramMediaImages
 import TelegramTheme
 import WebAppUI
 import XCTest
@@ -20,7 +21,18 @@ final class StoryUploadWiringTests: WiringTestCase {
 
     override func setUp() {
         super.setUp()
-        let service = ImageDecodeService.headless(), decoder = ImageDecodeClient.shared
+        let helpers = HeadlessIsolatedHelpers(), decoder = ImageDecodeClient.shared
+        helpers.handle("ImageDecodeService") { request, answer in
+            guard let decode = ImageDecodeRequest(request.message) else { return answer(.reply(Data())) }
+            var reply = ImageDecodeReply(width: 64, height: 48)
+            reply.type = "public.png"
+            if decode.options.expectsPixels {
+                reply.pixels = Data(repeating: 255, count: 64 * 48 * 4)
+                (reply.pixelWidth, reply.pixelHeight, reply.rowBytes) = (64, 48, 64 * 4)
+            }
+            answer(.message(reply.message))
+        }
+        let service = IsolatedTransport(helper: .imageDecode(workers: 1), backend: helpers, limits: IsolatedHelper.imageDecodeLimits)
         ImageDecodeClient.install(ImageDecodeClient { service })
         setMimeTypesFileURL(URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Resources/data/mime-types.txt").standardizedFileURL)
         var hooks = StoriesHooks()
@@ -39,19 +51,19 @@ final class StoryUploadWiringTests: WiringTestCase {
         }
     }
 
-    private func share(_ data: Data, as name: String, caption: String?) throws {
+    private func file(_ name: String) throws -> URL {
         let file = try folder().appendingPathComponent(name)
-        try data.write(to: file)
-        XCTAssertNotNil(AppActions.perform(.browserUploadStory, try account(), (file.path, bot, caption, window)))
+        try Data("shared".utf8).write(to: file)
+        return file
     }
 
-    private func pictureData() throws -> Data {
-        try XCTUnwrap(Platform.current.pngData(picture(width: 64, height: 48)))
+    private func share(_ file: URL, caption: String? = nil) throws {
+        XCTAssertNotNil(AppActions.perform(.browserUploadStory, try account(), (file.path, bot, caption, window)))
     }
 
     func testThePictureAndTheTextOfAMiniAppOpenTheStoryPage() throws {
         OpenedScreen.answer = .null
-        try share(pictureData(), as: "image.png", caption: "Look")
+        try share(file("image.png"), caption: "Look")
         waitUntil("The story page opens") { !posts.isEmpty }
         XCTAssertEqual(OpenedScreen.opened.map(\.id), ["stories.privacy"])
         XCTAssertEqual(OpenedScreen.opened.first?.state["caption"], .string("Look"))
@@ -63,16 +75,30 @@ final class StoryUploadWiringTests: WiringTestCase {
         XCTAssertEqual(toasts, [])
     }
 
+    func testAFilmOfAMiniAppOpensTheStoryPage() throws {
+        OpenedScreen.answer = .null
+        let film = try file("image.mp4")
+        PendingVideoRenders.shared.add(path: film.path, info: PendingVideoRenderInfo(duration: 3, dimensions: CGSize(width: 90, height: 160), hasAudio: true, frame: { nil }), rendering: .never())
+        addTeardownBlock { PendingVideoRenders.shared.cancel(path: film.path) }
+        try share(film)
+        waitUntil("The story page opens") { !posts.isEmpty }
+        XCTAssertEqual(OpenedScreen.opened.first?.state["caption"], .string(""))
+        guard case let .video(dimensions, duration, _, _, _, _)? = posts.first?.repostMedia() else { return XCTFail("The story has no film") }
+        XCTAssertEqual(dimensions, PixelDimensions(width: 90, height: 160))
+        XCTAssertEqual(duration, 3)
+        XCTAssertEqual(toasts, [])
+    }
+
     func testAFileThatIsNoPictureAndNoFilmIsAnsweredWithANotice() throws {
         OpenedScreen.answer = .null
-        try share(Data("<html></html>".utf8), as: "image.mp4", caption: nil)
+        try share(file("image.mp4"))
         waitUntil("The notice appears") { !toasts.isEmpty }
         XCTAssertEqual(toasts.count, 1)
         XCTAssertEqual(OpenedScreen.opened.count, 0)
     }
 
     func testAPageThatDoesNotOpenIsAnsweredWithANotice() throws {
-        try share(pictureData(), as: "image.png", caption: nil)
+        try share(file("image.png"))
         waitUntil("The notice appears") { !toasts.isEmpty }
         XCTAssertEqual(toasts.count, 1)
         XCTAssertEqual(OpenedScreen.opened.count, 1)
