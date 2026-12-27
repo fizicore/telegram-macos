@@ -224,6 +224,24 @@ test "listType filters local peers to channels or webApp bots" {
     expect(state("results")[1].id == "local.30")
 }
 
+test "searching for Saved in Channels or Apps skips Saved Messages" {
+    handle("applyRaw", args: [[
+        "mode": "active",
+        "target": "common",
+        "query": "Saved",
+        "listType": "channels",
+        "accountPeerId": "1",
+        "accountPeer": ["id": "1", "title": "Me"],
+        "localPeers": [
+            ["id": "20", "title": "Saved News", "isChannel": true],
+            ["id": "30", "title": "Saved App", "hasWebApp": true]
+        ]
+    ]])
+    expect(count(state("results")) == 2 && state("results")[1].id == "local.20")
+    handle("applyRaw", args: [mergeRecord(state("raw"), ["listType": "bots"])])
+    expect(count(state("results")) == 2 && state("results")[1].id == "local.30")
+}
+
 test "hidden chats move matching public peers to global and filter private space" {
     handle("applyRaw", args: [[
         "mode": "active",
