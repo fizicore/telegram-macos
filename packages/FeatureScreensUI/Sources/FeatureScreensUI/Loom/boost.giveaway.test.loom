@@ -63,6 +63,15 @@ test "additional prizes footer formats 25 and 50 quantities" {
     expect(contains(element("").text, "All prizes: **50** Tickets with Telegram Premium subscriptions for **12** months."))
 }
 
+test "an unavailable prize combination explains why Start did nothing" {
+    set(mode: "random", quantity: 3, months: 12)
+    handle("change", args: ["premium"])
+    expect(canSubmit)
+    handle("primary")
+    expectCall("giveaway.purchase", count: 0)
+    expectCall("ui.alert", count: 1)
+}
+
 test "a prepaid launch spins in the button and keeps the modal open until it answers" {
     set(setup: [
         "ready": true, "peer": ["id": "1", "title": "Sponsor", "avatar": "peer:1", "private": false, "group": false],
